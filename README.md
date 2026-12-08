@@ -27,8 +27,10 @@ net of 10 bps per unit traded and a 50 bps/yr borrow fee. Full tables are in
   so after costs the two Sharpes are well within each other's noise (0.58 vs 0.64, with 95% intervals
   about ±0.5 wide). The LightGBM figure also ranges from 0.52 to 0.75 across random seeds, and it
   was 0.68 on data re-downloaded a day later.
-- **No significant alpha once market beta is removed.** The long-short books are not market neutral
-  (beta 0.28 to 0.41). CAPM alpha is about 4–5% a year with t ≈ 1.4.
+- **No reliable alpha once market beta is removed.** The long-short books are not market neutral
+  (beta 0.28 to 0.41). CAPM alpha is about 4–5% a year with t ≈ 1.4. Across the five other LightGBM
+  seeds, t ranges from 1.07 to 2.10; four of them sit just above the usual 1.96 cut-off, which is weak
+  evidence after this many comparisons.
 - **The edge has faded.** LightGBM's IC was 0.069 (t = 5.1) in the first half of the test period and
   0.016 (t = 1.0) in the second.
 - **Most of the signal is a known tilt.** Within the index, both ML models go long the more volatile,
@@ -67,6 +69,34 @@ Useful flags: `--offline` (never download), `--end today` (extend the data), `--
 `--no-ablations` (skips ablation, seed and single-feature diagnostics; about a minute), `--out runs/x`
 (write elsewhere). `quantml report` re-renders `report.md` from `metrics.json` without recomputing.
 `pytest` runs the offline test suite in about a minute.
+
+## Dashboard
+
+`streamlit_app.py` is an interactive view of any results folder. It shows:
+
+- equity curves, drawdowns and rolling Sharpe over a date range you pick
+- IC at every rebalance and by year
+- Sharpe at each cost level
+- what each long-short book is betting on (feature exposures, LightGBM split gain, single-feature baselines)
+- the robustness checks: two halves of the test period, other seeds, and feature groups removed
+
+Every number comes from the saved metrics, except the statistics for the date range you pick, which are
+computed from the same daily returns.
+
+```powershell
+pip install -e ".[app]"
+streamlit run streamlit_app.py
+```
+
+The **Run a backtest** tab re-runs the walk-forward with a different cost, leg size, first test year or
+seed. It needs the price cache in `data/` (from `quantml download` or an earlier `quantml run`) and never
+downloads anything itself. Its runs are written to `runs/`, which git ignores, and can be opened from
+the sidebar.
+
+**Hosting it for free.** The dashboard only needs the committed `results/` folder, so it runs on
+Streamlit Community Cloud. Sign in at share.streamlit.io with GitHub, choose *Create app*, then pick this
+repository, branch `main` and file `streamlit_app.py`. The cloud installs the slim `requirements.txt`.
+There is no price cache there, so the backtest tab explains how to run backtests locally instead.
 
 ## Method
 
@@ -282,7 +312,8 @@ out-of-sample run. After that run:
   probably inflated too, because the model's favourite tilt (smaller, more volatile names) is exactly
   where today's winners were hiding ten years ago. The fix is point-in-time index membership including
   delisted stocks (CRSP, Compustat or Norgate data), which is not free.
-- **Weak statistics.** The Sharpe intervals are wide. CAPM alphas are not significant. Several models and
+- **Weak statistics.** The Sharpe intervals are wide. CAPM alphas are at best marginally significant (t
+  between 1.07 and 2.10 across LightGBM seeds). Several models and
   variants were compared, so the best of them is biased upward. The Lo (2002) interval assumes i.i.d.
   daily returns.
 - **Signal decay.** Most of the IC comes from 2010–2018.
@@ -299,7 +330,8 @@ out-of-sample run. After that run:
 
 ## Tests and CI
 
-`pytest` runs 32 offline tests on synthetic data, with no network. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs them with
+`pytest` runs 43 offline tests, with no network: the pipeline tests use synthetic data, and the dashboard
+tests check its helpers and render the app on the committed `results/`. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs them with
 `ruff` on Python 3.11 and 3.12. The leakage tests are the important ones:
 
 - **Features ignore the future:** prices and volumes after a cut-off are randomly changed, and every
@@ -331,8 +363,11 @@ quantml/
   metrics.py    IC, Sharpe (with interval), drawdown, turnover, hit rates
   pipeline.py   the experiment: walk-forward, backtests, benchmarks, ablations, exposures
   report.py     report.md, metrics.json, CSVs, charts
+  experiment.py one full run (load data, run the pipeline, write results); used by the CLI and the dashboard
   cli.py        `quantml download`, `quantml run`, `quantml report`
-tests/          offline tests on synthetic data
+  dashboard.py  data helpers for the dashboard (growth curves, drawdowns, window statistics)
+streamlit_app.py  the dashboard
+tests/          offline tests on synthetic data, plus a dashboard smoke test on results/
 results/        the published run
 ```
 

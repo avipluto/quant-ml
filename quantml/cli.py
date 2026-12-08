@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 from quantml.config import Config
@@ -39,28 +39,18 @@ def cmd_download(args: argparse.Namespace) -> int:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    from quantml import pipeline, report
-    from quantml.data import data_quality, load_panel
-    from quantml.features import FEATURE_GROUPS
+    from quantml.experiment import run_and_write
 
     cfg = _config_from_args(args)
-    print(f"loading data ({cfg.data_start} to {cfg.data_end}) ...", flush=True)
-    panel, dl_meta = load_panel(cfg, refresh=args.refresh, offline=args.offline)
-    quality = data_quality(panel)
-    quality["fingerprint"] = panel.fingerprint()
-    print(
-        f"  {quality['n_stocks']} stocks, {quality['first_date']} to {quality['last_date']}, "
-        f"fingerprint {quality['fingerprint']}"
+    out = Path(args.out)
+    s = run_and_write(
+        cfg,
+        out,
+        refresh=args.refresh,
+        offline=args.offline,
+        charts=not args.no_charts,
+        progress=lambda msg: print(msg, flush=True),
     )
-
-    res = pipeline.run(panel, cfg, progress=lambda msg: print(msg, flush=True))
-    res.summary["config"] = cfg.to_dict()
-    res.summary["feature_groups"] = FEATURE_GROUPS
-    res.summary["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    meta = {"data": quality, "download": dl_meta}
-    written = report.write(res, Path(args.out), meta, charts=not args.no_charts)
-
-    s = res.summary
     print("\nout-of-sample summary (net of costs)")
     for name, sig in s["signals"].items():
         ls = s["strategies"][f"{name}:long_short"]
@@ -69,7 +59,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             f"long-short Sharpe {ls['sharpe']:+.2f}  ann. {ls['ann_excess_return'] * 100:+.1f}%  "
             f"max DD {ls['max_drawdown_excess'] * 100:.1f}%"
         )
-    print(f"\nreport: {Path(written['out_dir']).resolve() / 'report.md'}")
+    print(f"\nreport: {out.resolve() / 'report.md'}")
     return 0
 
 

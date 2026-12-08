@@ -1,0 +1,8 @@
+# Installed by Streamlit Community Cloud to host the read-only dashboard (streamlit_app.py),
+# which only reads the committed results/ folder. For local use, including running new
+# backtests from the dashboard, install the package instead:  pip install -e ".[app]"
+numpy>=1.24
+pandas>=2.1
+scipy>=1.10
+plotly>=5.20
+streamlit>=1.50

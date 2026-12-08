@@ -16,10 +16,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev,app]"
       - name: Lint
         run: |
-          ruff check quantml tests
-          ruff format --check quantml tests
-      - name: Offline tests (synthetic data, no network)
+          ruff check quantml tests streamlit_app.py
+          ruff format --check quantml tests streamlit_app.py
+      - name: Offline tests (synthetic data and the committed results, no network)
         run: pytest -q

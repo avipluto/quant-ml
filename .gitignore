@@ -14,3 +14,6 @@ runs/
 
 .DS_Store
 Thumbs.db
+
+# Local editor/agent settings
+.claude/
