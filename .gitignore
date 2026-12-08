@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Downloaded market data (re-created by `quantml run`)
+data/
+
+# Scratch runs; the published run lives in results/
+runs/
+
+.DS_Store
+Thumbs.db
